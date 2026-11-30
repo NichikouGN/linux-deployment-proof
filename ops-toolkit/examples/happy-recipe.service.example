@@ -1,0 +1,23 @@
+# /etc/systemd/system/happy-recipe.service — mẫu unit cho backend
+# (phần của thành viên phụ trách "ứng dụng & systemd"; deploy.sh dựa vào nó)
+[Unit]
+Description=Happy Recipe backend (Node.js/Express)
+After=network-online.target mysqld.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happyrecipe
+Group=happyrecipe
+WorkingDirectory=/opt/happy-recipe/current
+# Bí mật (DATABASE_URL, DB_PASSWORD, JWT_SECRET...) — file chủ root, quyền 640, nhóm happyrecipe
+EnvironmentFile=/etc/happy-recipe/backend.env
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=3
+# stdout/stderr → journald: journalctl -u happy-recipe
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

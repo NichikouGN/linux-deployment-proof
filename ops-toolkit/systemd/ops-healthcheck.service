@@ -1,0 +1,10 @@
+# Health-check: dịch vụ, cổng, CPU/RAM/đĩa, HTTP. Lỗi → email cảnh báo.
+[Unit]
+Description=Happy Recipe - health-check
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ops-toolkit/bin/healthcheck.sh -q
+# Mã thoát 1 = phát hiện vấn đề (đã cảnh báo); không coi là unit bị hỏng.
+SuccessExitStatus=1

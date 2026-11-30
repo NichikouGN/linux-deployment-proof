@@ -1,0 +1,11 @@
+# Chạy health-check mỗi 5 phút (bắt đầu 2 phút sau khi khởi động).
+[Unit]
+Description=Lich health-check Happy Recipe (moi 5 phut)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

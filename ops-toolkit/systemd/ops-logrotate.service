@@ -1,0 +1,7 @@
+# Xoay vòng log của chính bộ công cụ, giữ 5 thế hệ.
+[Unit]
+Description=Happy Recipe - xoay vong log ops-toolkit
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ops-toolkit/bin/logrotate.sh -f /var/log/ops-toolkit/ops.log -k 5 -s 100K

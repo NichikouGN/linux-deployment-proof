@@ -1,0 +1,9 @@
+[Unit]
+Description=Lich xoay vong log ops-toolkit (hang tuan)
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

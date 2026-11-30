@@ -1,0 +1,14 @@
+# Lịch sao lưu: 02:00 hằng ngày.
+#   Persistent=true: nếu máy tắt lúc 2h, sẽ chạy bù ngay khi bật lại.
+#   RandomizedDelaySec: lệch ngẫu nhiên tối đa 5 phút.
+# Xem lịch: systemctl list-timers ops-backup.timer
+[Unit]
+Description=Lich sao luu Happy Recipe (02:00 hang ngay)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

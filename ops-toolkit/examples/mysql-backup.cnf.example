@@ -1,0 +1,11 @@
+# /etc/ops-toolkit/mysql-backup.cnf — chủ root, quyền 600
+# Tài khoản CHỈ ĐỌC dành riêng cho mysqldump (không phải tài khoản của app).
+#
+# Tạo tài khoản (chạy bằng quyền quản trị MySQL):
+#   CREATE USER 'ops_backup'@'localhost' IDENTIFIED BY 'đổi-mật-khẩu-mạnh';
+#   GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES ON happy_recipe.* TO 'ops_backup'@'localhost';
+#   GRANT PROCESS ON *.* TO 'ops_backup'@'localhost';   -- mysqldump cần cho --single-transaction trên MySQL 8
+[client]
+user=ops_backup
+password=đổi-mật-khẩu-mạnh
+host=localhost

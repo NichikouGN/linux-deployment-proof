@@ -1,0 +1,7 @@
+# /etc/ops-toolkit/mysql-admin.cnf — chủ root, quyền 600
+# Tài khoản quản trị, CHỈ dùng khi người vận hành chạy restore.sh bằng tay
+# (cần DROP/CREATE DATABASE). Không bao giờ dùng cho ứng dụng.
+[client]
+user=root
+password=mật-khẩu-root-mysql
+host=localhost

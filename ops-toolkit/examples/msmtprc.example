@@ -1,0 +1,20 @@
+# /etc/msmtprc — cấu hình gửi mail hệ thống qua Gmail
+#   sudo dnf install -y msmtp        (cần EPEL: sudo dnf install -y epel-release)
+#   sudo chmod 600 /etc/msmtprc       (file chứa App Password!)
+# App Password: Google Account → Security → 2-Step Verification → App passwords
+defaults
+auth           on
+tls            on
+tls_trust_file /etc/pki/tls/certs/ca-bundle.crt
+logfile        /var/log/msmtp.log
+# Không treo vô hạn nếu mạng tới Gmail có vấn đề (giây)
+timeout        15
+
+account        gmail
+host           smtp.gmail.com
+port           587
+from           taikhoan.nhom@gmail.com
+user           taikhoan.nhom@gmail.com
+password       xxxx-xxxx-xxxx-xxxx
+
+account default : gmail

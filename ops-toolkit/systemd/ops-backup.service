@@ -1,0 +1,13 @@
+# Sao lưu CSDL + nội dung web, rsync sang backup-vm.
+# Được kích hoạt bởi ops-backup.timer — không enable trực tiếp unit này.
+[Unit]
+Description=Happy Recipe - sao luu CSDL va noi dung web
+Wants=network-online.target
+After=network-online.target mysqld.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ops-toolkit/bin/backup.sh
+# Log đi vào journald: journalctl -u ops-backup.service
+Nice=10
+IOSchedulingClass=idle
