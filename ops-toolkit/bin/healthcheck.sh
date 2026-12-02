@@ -8,6 +8,7 @@
 #   3. CSDL: chỉ được nghe trên localhost (127.0.0.1 / ::1)
 #   4. Tài nguyên: CPU, RAM, dung lượng đĩa so với ngưỡng trong ops.conf
 #   5. HTTP đầu-cuối: gọi /health của ứng dụng (ứng dụng tự ping CSDL)
+#   6. Sao lưu: lần sao lưu thành công gần nhất không cũ hơn ngưỡng
 #
 # Phản ứng:
 #   - Mọi kết quả ghi vào log ($LOG_DIR/ops.log) và journald (tag ops-toolkit)
@@ -208,6 +209,32 @@ check_http() {
     fi
 }
 
+# ----- 6. Sao lưu còn mới không ------------------------------------------------
+# Đọc log của script sao lưu (BACKUP_STATUS_LOG). Dòng "Database: ..._YYYYmmdd_HHMMSS"
+# chỉ xuất hiện khi một lần sao lưu THÀNH CÔNG. Nếu lần gần nhất cũ hơn
+# BACKUP_MAX_AGE_HOURS → cảnh báo: tức là cron 2h sáng đã lỗi hoặc không chạy.
+check_backup_age() {
+    [[ -z "${BACKUP_STATUS_LOG:-}" ]] && return 0
+    local max="${BACKUP_MAX_AGE_HOURS:-26}" stamp t age
+    if [[ ! -r "$BACKUP_STATUS_LOG" ]]; then
+        fail "backup" "Không đọc được log sao lưu $BACKUP_STATUS_LOG"
+        return 0
+    fi
+    # `|| true`: không tìm thấy dòng nào thì grep trả mã 1 — đó là kết quả, không phải lỗi.
+    stamp="$(grep -E '^Database: ' "$BACKUP_STATUS_LOG" | tail -n 1 | grep -oE '[0-9]{8}_[0-9]{6}' || true)"
+    if [[ -z "$stamp" ]]; then
+        fail "backup" "Chưa có lần sao lưu thành công nào trong $BACKUP_STATUS_LOG"
+        return 0
+    fi
+    t="$(date -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:${stamp:13:2}" +%s)"
+    age=$(( ($(date +%s) - t) / 3600 ))
+    if (( age >= max )); then
+        fail "backup" "Lần sao lưu thành công gần nhất ($stamp) cách đây ${age} giờ ≥ ${max} giờ"
+    else
+        pass "sao lưu gần nhất $stamp (cách đây ${age} giờ, ngưỡng ${max} giờ)"
+    fi
+}
+
 # ----- Chạy -----------------------------------------------------------------
 info "Bắt đầu health-check trên $(hostname -s)"
 check_services
@@ -215,6 +242,7 @@ check_ports
 check_db_local_only
 check_resources
 check_http
+check_backup_age
 
 STATUS_FILE="$STATE_DIR/health.status"
 prev_sig=""

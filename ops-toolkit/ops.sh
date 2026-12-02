@@ -40,9 +40,61 @@ if (( EUID != 0 )) && [[ "${1:-}" != "-h" && "${1:-}" != "--help" && "${1:-}" !=
     exec sudo -- "$SELF" "$@"
 fi
 
+# ----- Script sao lưu của nhóm (tùy chọn, cấu hình trong ops.conf) ------------
+# run_ext SCRIPT [tham số...] — chạy script ngoài dưới user EXT_RUN_AS.
+#   sudo -H: đặt HOME của user đó, để mysqldump đọc đúng ~/.my.cnf và ssh dùng
+#   đúng khóa ~/.ssh của user đó.
+run_ext() {
+    local script="$1"; shift
+    [[ -r "$script" ]] || die "Không đọc được script: $script" 2
+    if [[ -n "${EXT_RUN_AS:-}" ]]; then
+        sudo -H -u "$EXT_RUN_AS" -- bash "$script" "$@"
+    else
+        bash "$script" "$@"
+    fi
+}
+
+# ext_backup — gọi script sao lưu của nhóm; output vừa hiện ra màn hình vừa
+#   ghi vào cùng log mà cron dùng (health-check đọc log đó).
+#   pipefail: mã lỗi của script không bị `tee` che mất.
+ext_backup() {
+    info "Gọi script sao lưu của nhóm: $EXT_BACKUP_CMD (user ${EXT_RUN_AS:-root})"
+    if [[ -n "${BACKUP_STATUS_LOG:-}" ]]; then
+        run_ext "$EXT_BACKUP_CMD" "$@" 2>&1 | tee -a "$BACKUP_STATUS_LOG"
+    else
+        run_ext "$EXT_BACKUP_CMD" "$@"
+    fi
+}
+
+# ext_list — liệt kê bản sao lưu trên backup-vm (dùng khóa SSH của EXT_RUN_AS).
+ext_list() {
+    local cmd="ls -lht '$REMOTE_DIR' | head -n 15"
+    echo "Các bản sao lưu trên $REMOTE_USER@$REMOTE_HOST:$REMOTE_DIR (mới nhất trước):"
+    if [[ -n "${EXT_RUN_AS:-}" ]]; then
+        sudo -H -u "$EXT_RUN_AS" -- ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE_USER@$REMOTE_HOST" "$cmd"
+    else
+        ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE_USER@$REMOTE_HOST" "$cmd"
+    fi
+}
+
 # ----- Chế độ gọi thẳng -------------------------------------------------------
 if (( $# > 0 )); then
     cmd="$1"; shift
+    if [[ "$cmd" == backup || "$cmd" == restore ]]; then
+        load_config
+        if [[ -n "${EXT_BACKUP_CMD:-}" ]]; then
+            setup_traps
+            OPS_TOOL="$cmd"
+            if [[ "$cmd" == backup ]]; then
+                OPS_ALERT_ON_FAILURE=1      # sao lưu thất bại → gửi email
+                ext_backup "$@"
+            else
+                ext_list || warn "Không liệt kê được bản sao lưu trên backup-vm."
+                run_ext "$EXT_RESTORE_CMD" "$@"
+            fi
+            exit 0
+        fi
+    fi
     case "$cmd" in
         -h|--help|help) usage; exit 0 ;;
         health)  exec "$BIN/healthcheck.sh" "$@" ;;
@@ -93,6 +145,11 @@ menu_health() {
 }
 
 menu_backup() {
+    if [[ -n "${EXT_BACKUP_CMD:-}" ]]; then
+        echo "Sao lưu bằng script của nhóm: $EXT_BACKUP_CMD"
+        run_tool ext_backup
+        return 0
+    fi
     local args=()
     ask "Đồng bộ sang backup-vm sau khi sao lưu? (y/n)" "y"
     [[ "$REPLY" =~ ^[nN] ]] && args+=(-L)
@@ -100,6 +157,12 @@ menu_backup() {
 }
 
 menu_restore() {
+    if [[ -n "${EXT_RESTORE_CMD:-}" ]]; then
+        run_tool ext_list
+        echo "Khôi phục bằng script của nhóm: $EXT_RESTORE_CMD (lấy bản mới nhất, hỏi xác nhận)"
+        run_tool run_ext "$EXT_RESTORE_CMD"
+        return 0
+    fi
     local args=()
     ask "Lấy bản sao lưu từ backup-vm thay vì cục bộ? (y/n)" "n"
     [[ "$REPLY" =~ ^[yY] ]] && args+=(-R)

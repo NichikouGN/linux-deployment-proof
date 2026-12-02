@@ -86,6 +86,26 @@ ops                    # menu
 | Phân vùng sao lưu riêng (mount qua `/etc/fstab`) | `BACKUP_DIR` | `/backup/happy-recipe` |
 | Unit backend có `WorkingDirectory=/opt/happy-recipe/current` | — | xem `examples/happy-recipe.service.example` |
 
+## Tích hợp với script sao lưu của nhóm (`/opt/backup`)
+
+Nhóm dùng `backup.sh`/`restore.sh` trong `/opt/backup` (chạy bằng cron lúc 02:00 dưới user
+`webadmin`). Bộ công cụ **điều phối** các script đó thay vì chạy song song một hệ thống thứ hai:
+
+| Cấu hình (`/etc/ops-toolkit/ops.conf`) | Giá trị trên web-vm |
+|---|---|
+| `EXT_BACKUP_CMD` | `/opt/backup/backup.sh` |
+| `EXT_RESTORE_CMD` | `/opt/backup/restore.sh` |
+| `EXT_RUN_AS` | `webadmin` (script dùng `~/.my.cnf` và khóa SSH của user này) |
+| `BACKUP_STATUS_LOG` | `/var/log/happy-recipe/backup.log` |
+
+- `ops backup` / menu mục 2 → chạy script của nhóm bằng `sudo -H -u webadmin`, ghi chung log với cron;
+  lỗi → giữ nguyên mã thoát (`pipefail`) và gửi email cảnh báo.
+- `ops restore` / menu mục 3 → liệt kê bản sao lưu trên backup-vm rồi chạy `restore.sh` (hỏi xác nhận `RESTORE`).
+- Health-check đọc log, báo động nếu lần sao lưu **thành công** gần nhất cũ hơn 26 giờ — tức cron 2h sáng
+  đã hỏng hoặc không chạy.
+- `install.sh` **không bật** `ops-backup.timer` khi `EXT_BACKUP_CMD` có giá trị (tránh hai bản sao lưu mỗi đêm).
+- `bin/backup.sh`/`bin/restore.sh` vẫn giữ làm phương án dự phòng (để trống `EXT_BACKUP_CMD` là dùng lại).
+
 ## Kịch bản demo (Mục 5.2)
 
 ```bash

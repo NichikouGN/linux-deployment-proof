@@ -94,7 +94,15 @@ log "Cài systemd unit"
 install -m 0644 "$DEST"/systemd/ops-*.service "$DEST"/systemd/ops-*.timer /etc/systemd/system/
 systemctl daemon-reload
 if (( ENABLE_TIMERS == 1 )); then
-    systemctl enable --now ops-backup.timer ops-healthcheck.timer ops-logrotate.timer
+    timers=(ops-healthcheck.timer ops-logrotate.timer)
+    if [[ -n "${EXT_BACKUP_CMD:-}" ]]; then
+        # Sao lưu đã do script của nhóm + cron đảm nhận → không chạy trùng.
+        systemctl disable --now ops-backup.timer 2>/dev/null || true
+        log "Không bật ops-backup.timer: sao lưu do $EXT_BACKUP_CMD (cron) đảm nhận."
+    else
+        timers+=(ops-backup.timer)
+    fi
+    systemctl enable --now "${timers[@]}"
     log "Đã bật timer:"
     systemctl --no-pager list-timers 'ops-*' >&2 || true
 fi
