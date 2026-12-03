@@ -1,5 +1,62 @@
 # Hệ thống ứng dụng gợi ý món ăn Happy Recipe
 
+## 1. Tổng quan hệ thống
+
+### 1.1 Môi trường
+
+- Đồ án sử dụng phần mềm Oracle VirtualBox, tạo 2 VMs web-vm và backup-vm.
+- Cả 2 VM đều được cài đặt Tailscale nhằm phục vụ cho mục đích làm việc từ xa.
+
+|            | web-vm             | backup-vm          |
+| ---------- | ------------------ | ------------------ |
+| CPU        | 2 core             | 1 core             |
+| RAM        | 2GB                | 2GB                |
+| Disk       | 25GB               | 25GB + 20GB        |
+| OS         | CentOS Stream 9    | CentOS Stream 9    |
+| Admin user | webadmin           | backupadmin        |
+| Host       | web-vm             | backup-vm          |
+| Type       | Server without GUI | Server without GUI |
+
+### 1.2 Sơ đồ VM
+
+```mermaid
+flowchart TB
+    HOST["Fedora Host<br/>VirtualBox"]
+
+    subgraph NET["Host-Only Network — 192.168.56.0/24"]
+        direction TB
+
+        BACKUP["backup-vm<br/>CentOS Stream 9<br/>192.168.56.200"]
+
+        WEB["web-vm<br/>CentOS Stream 9<br/>192.168.56.100"]
+
+        ADAPTER["Virtual Host Adapter<br/>vboxnet0<br/>192.168.56.1"]
+
+        WEB -->|"Backup: rsync over SSH<br/>Data transfer"| BACKUP
+        BACKUP -->|"Restore: rsync over SSH<br/>Data recovery"| WEB
+
+        WEB <-->|"SSH / HTTP / HTTPS<br/>22 / 80 / 443"| ADAPTER
+        BACKUP <-->|"SSH 22"| ADAPTER
+    end
+
+    HOST <-->|"SSH 22"| ADAPTER
+
+    style BACKUP fill:#001a12,stroke:#10b981,color:#fff
+    style WEB fill:#080d26,stroke:#3b82f6,color:#fff
+    style ADAPTER fill:#080808,stroke:#555,color:#fff
+    style HOST fill:#080808,stroke:#555,color:#fff
+```
+
+### 1.3 Bảng phân công
+
+| MSSV     | Họ Tên                 | Phân công                   | Chi tiết                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ---------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 23120050 | Nguyễn Nhật Khang      | Hạ tầng và mạng             | Chuẩn bị 2 vm, setup host-only static ip, tailscale để làm việc remote. Chuẩn bị ứng dụng, MySQL. Gia cố ssh, tự động mount qua /etc/fstab, fail2ban, auditd và lynis. Viết cách tái tạo hệ thống (File README.md).                                                                                                                                                                |
+| 23122012 | Lê Thái Ngọc           | Reverse proxy & bảo mật web | Cấu hình Nginx làm reverse proxy (app.happyrecipe.local & status.happyrecipe.local), triển khai HTTPS với SSL/TLS tự ký, thiết lập security headers, SELinux, firewalld và trust proxy cho backend Express.                                                                                                                                                                        |
+| 24120401 | Trần Hùng Nhân         | Ứng dụng và systemd         | Triển khai Happy Recipe Backend; tạo system user happy; thiết lập shared uploads và quyền truy cập; quản lý biến môi trường qua /etc/ops-toolkit/happy-recipe.env; cấu hình happy-app.service chạy từ /opt/happy-recipe/current với EnvironmentFile, Restart=on-failure, journald và hardening; kiểm tra service, health, API đọc, tích hợp Nginx và cơ chế tự động khởi động lại. |
+| 24120297 | Trần Lâm Nhật Duy      | CSDL & sao lưu              | Cấu hình thông tin đăng nhập MySQL. Xây dựng script backup.sh để sao lưu dữ liệu và script restore.sh để khôi phục dữ liệu. Thiết lập chính sách lưu trữ đối với các bản backup. Lập lịch chạy sao lưu định kỳ bằng cron.                                                                                                                                                          |
+| 24120067 | Nguyễn Hồ Nguyên Khang | Bash Automation & cảnh báo  | Xây dựng bộ công cụ vận hành ops-toolkit tại /opt/ops-toolkit với menu CLI ops: deploy an toàn có rollback (Nginx, backend, frontend), health-check có cảnh báo email qua msmtp, xoay vòng log; menu gọi backup.sh/restore.sh của nhóm. Lập lịch health-check và xoay log bằng systemd timer. Các script dùng set -euo pipefail, trap ERR/EXIT, getopts, --help và qua shellcheck. |
+
 ## 1. Hướng đi của đồ án
 
 ### 1.1 Giới thiệu đề tài

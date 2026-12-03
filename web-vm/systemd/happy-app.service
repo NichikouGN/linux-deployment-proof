@@ -33,7 +33,8 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 
-ReadWritePaths=/opt/happy-recipe/shared/uploads /var/lib/happy-app
+ReadWritePaths=/opt/happy-recipe/shared/uploads /var/lib/happy-app /opt/happy-recipe/shared/cache/transformers
+
 
 StandardOutput=journal
 StandardError=journal
