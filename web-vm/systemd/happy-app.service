@@ -1,0 +1,42 @@
+[Unit]
+Description=HappyRecipe Express Backend
+Wants=network-online.target
+After=network-online.target mysqld.service
+
+[Service]
+Type=simple
+
+User=happy
+Group=happy
+
+
+WorkingDirectory=/opt/happy-recipe/current
+EnvironmentFile=/etc/ops-toolkit/happy-recipe.env
+
+
+ExecStart=/usr/bin/node /opt/happy-recipe/current/src/server.js
+
+Restart=on-failure
+RestartSec=5
+
+TimeoutStartSec=60
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+UMask=0027
+
+StateDirectory=happy-app
+StateDirectoryMode=0750
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+ReadWritePaths=/opt/happy-recipe/shared/uploads /var/lib/happy-app
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
